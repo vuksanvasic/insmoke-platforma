@@ -390,7 +390,7 @@ tr:last-child td{border-bottom:0}
   const num = v => { if(v==null) return null; const s=String(v).trim().replace(',','.'); if(s==='') return null; const n=Number(s); return isFinite(n)?n:null; };
   const fnum = v => String(Math.round(Number(v)*100)/100).replace('.',',');
   const initials = n => String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('');
-  const ROLE = {admin:'administrator', menadzer:'menadžer', sef:'šef smene', kuvar:'kuhinja'};
+  const ROLE = {admin:'administrator', menadzer:'menadžer', sef:'šef smene', kuvar:'kuhinja', sanker:'šank'};
   const KIND = {frizider:'frižider', zamrzivac:'zamrzivač', holding:'holding'};
   const SHIFT = {1:{name:'1. smena',sub:'Jutro · priprema i servis',ico:'sun'},2:{name:'2. smena',sub:'Veče · špica i zatvaranje',ico:'moon'}};
   const TS = {novo:'Novo',poslato:'Poslato',naruceno:'Naručeno',stiglo:'Stiglo',odbijeno:'Odbijeno'};
@@ -575,6 +575,10 @@ tr:last-child td{border-bottom:0}
       <div class="acts"><button class="btn light" type="button" id="c-br">${ico(onBreak?'check':'coffee')} ${onBreak?'Kraj pauze':'Pauza'}</button><button class="btn inv" type="button" id="c-out">${ico('in')} Odlazak</button></div>
       ${needQr?`<div class="note-qr">${ico('qr')} ${qrOk?'QR kod skeniran — možeš na odlazak.':'Za odlazak se otvara kamera — uperi je u QR kod na zidu.'}</div>`:''}
     </section>`;
+    if(S.bar){ h+=`<section class="card"><div class="h-md">Šank</div><div class="muted">Ček-lista za šank još nije napravljena. Ovde upisuješ dolazak, pauzu i odlazak; trebovanje je u donjem meniju.</div></section>`;
+      $('v-smena').innerHTML=h;
+      const updB=()=>{ const now=Date.now(); const tot=now-new Date(S.open.clock_in).getTime(); const br=S.breaks.reduce((a,b)=>a+((b.end_at?new Date(b.end_at).getTime():now)-new Date(b.start_at).getTime()),0); if($('c-net')){ $('c-net').textContent=dur(tot-br); $('c-br-t').textContent=dur(br); } };
+      updB(); tick=setInterval(updB,30000); return; }
     h+=`<section class="card"><div class="prog"><div class="ring" style="--p:${sm.pct}"><b>${sm.pct}%</b></div><div style="flex:1"><div class="h-md">Ček-lista</div><div class="muted">${sm.ok} od ${sm.total} urađeno</div>
       <div class="row" style="margin-top:8px">${sm.over?`<span class="chip bad">${sm.over} kasni</span>`:''}${sm.alarm?`<span class="chip bad">${ico('thermo')} ${sm.alarm} temperatura</span>`:''}${sm.late?`<span class="chip warn">${sm.late} posle roka</span>`:''}${!sm.over&&!sm.alarm&&sm.ok===sm.total?'<span class="chip good">Sve urađeno</span>':''}</div></div></div></section>`;
     if(nx){ const s=st(nx,date,sh); h+=`<section class="card next"><div class="spread"><span class="eyebrow">Sledeće</span>${s.due?`<span class="chip ${s.over?'bad':'shift'}">${s.over?'kasni · ':''}do ${s.due}</span>`:''}</div><div class="title">${esc(nx.title)}</div><button class="btn shift" type="button" data-open="${nx.id}" data-sec="${esc(nx.section)}">Otvori</button></section>`; }
@@ -606,7 +610,7 @@ tr:last-child td{border-bottom:0}
     const t=today(), needQr=S.site&&S.site.qr_required, qrOk=!!qrCode();
     const card=sh=>{ const sm=summary(t,sh); const who=(S.onShift||[]).filter(x=>x.shift===sh&&x.work_date===t).map(x=>person(x.user_id));
       return `<button type="button" class="shiftcard on s${sh}" data-in="${sh}"><div class="spread"><div><div class="eyebrow">${SHIFT[sh].sub}</div><div class="h-lg">${SHIFT[sh].name}</div></div>${ico(SHIFT[sh].ico,'lg')}</div>
-        <div><div class="meter"><i style="width:${sm.pct}%"></i></div><div class="spread" style="margin-top:6px;font-size:13px"><span>Ček-lista ${sm.ok}/${sm.total}</span>${who.length?`<span class="who">${esc(who.join(', '))}</span>`:''}</div></div>
+        ${S.bar?(who.length?`<div class="spread" style="font-size:13px"><span class="who">${esc(who.join(', '))}</span></div>`:''):`<div><div class="meter"><i style="width:${sm.pct}%"></i></div><div class="spread" style="margin-top:6px;font-size:13px"><span>Ček-lista ${sm.ok}/${sm.total}</span>${who.length?`<span class="who">${esc(who.join(', '))}</span>`:''}</div></div>`}
         <span class="go">${ico('out')} Dolazak</span></button>`; };
     $('v-smena').innerHTML=`<section class="hello"><div class="eyebrow">${DAYS[dow(t)]}, ${fmtD(t)}</div><div class="h-xl" style="margin-top:4px">Zdravo, <span>${esc(S.name.split(' ')[0])}</span></div><div class="muted" style="margin-top:6px">Izaberi svoju smenu i prijavi dolazak.</div></section>
       ${(needQr||(S.site&&S.site.geo_required))?`<div class="gate">${needQr?`<span class="chip ${qrOk?'good':''}">${ico(qrOk?'check':'qr')} ${qrOk?'QR kod skeniran':'Dolazak: kamera skenira QR kod na zidu'}</span>`:''}${S.site&&S.site.geo_required?`<span class="chip">${ico('pin')} Lokacija se proverava</span>`:''}</div>`:''}
@@ -801,8 +805,8 @@ tr:last-child td{border-bottom:0}
     catch(err){ toast(errText(err),'bad'); renderPick(); }
   }
   async function clockOut(){
-    const open=itemsOf(S.shift).filter(i=>!st(i,S.date,S.shift).d&&!i.optional).length;
-    if(!(await ask('Odlazak sa smene?', open?`Ostalo je ${open} neurađenih stavki ček-liste. Da li si napisao/la primopredaju?`:'Ček-lista je završena. Hvala!','Odjavi me'))) return;
+    const open=S.bar?0:itemsOf(S.shift).filter(i=>!st(i,S.date,S.shift).d&&!i.optional).length;
+    if(!(await ask('Odlazak sa smene?', S.bar?'Upisuje se odlazak sa šanka.':open?`Ostalo je ${open} neurađenih stavki ček-liste. Da li si napisao/la primopredaju?`:'Ček-lista je završena. Hvala!','Odjavi me'))) return;
     if(!(await needQr('Odlazak'))) return;
     try{ const g=await posFor(); if(!g) return; await q(sb.rpc('staff_clock_out',{...geoArgs(g),p_qr:qrCode()})); qrUsed(); toast('Odlazak je upisan. Vidimo se!','good'); await reloadSmena(); }catch(err){ toast(errText(err),'bad'); }
   }
@@ -969,7 +973,7 @@ tr:last-child td{border-bottom:0}
     const url=location.origin+'/aplikacija/osoblje.html?k='+siteFull.qr_secret;
     let svg=''; try{ const qr=qrcode(0,'M'); qr.addData(url); qr.make(); svg=qr.createSvgTag({cellSize:6,margin:2,scalable:true}); }catch(_){ svg='<div class="muted">QR biblioteka nije učitana.</div>'; }
     $('qr-print').innerHTML=`<div style="font:900 48px var(--f-display);text-transform:uppercase">In Smoke We Trust</div><div style="font-size:26px;font-weight:700">Skeniraj kamerom telefona<br>za DOLAZAK i ODLAZAK</div>${svg}<div style="font-size:16px">Kuhinja · insmoke.rs/osoblje</div>`;
-    const staff=S.people.filter(p=>['kuvar','sef','menadzer','admin'].includes(p.role));
+    const staff=S.people.filter(p=>['kuvar','sanker','sef','menadzer','admin'].includes(p.role));
     $('v-podes').innerHTML=`<section><div class="eyebrow">Podešavanja</div><div class="h-xl" style="margin-top:4px">Kuhinja</div></section>
       <div class="grid2">
       <section class="card"><div class="h-md">${ico('qr')} QR kod za zid</div><div class="qrbox"><div>${svg}</div><div style="display:flex;flex-direction:column;gap:10px;flex:1;min-width:200px"><div class="muted">Odštampaj i zalepi pored ulaza u kuhinju. Ako neko pošalje sliku koda, napravi nov — stari odmah prestaje da važi.</div><button class="btn" type="button" id="qr-print-btn">Štampaj QR kod</button><button class="btn ghost" type="button" id="qr-new">Nov QR kod</button></div></div></section>
@@ -1030,12 +1034,12 @@ tr:last-child td{border-bottom:0}
     if(!session){ document.body.className=''; showV('login-view'); return; }
     const {data:prof}=await sb.from('profiles').select('full_name,role').eq('id',session.user.id).maybeSingle();
     const role=(prof&&prof.role)||'ceka', name=(prof&&prof.full_name)||session.user.email;
-    if(!['kuvar','sef','menadzer','admin'].includes(role)){
+    if(!['kuvar','sanker','sef','menadzer','admin'].includes(role)){
       $('na-title').textContent=role==='ceka'?'Nalog čeka odobrenje':'Nemaš pristup';
       $('na-text').textContent=role==='ceka'?'Administrator treba da odobri tvoj nalog u Kitchen Control-u (tab Tim).':'Ako ti treba pristup, javi se administratoru.';
       showV('noaccess-view'); return; }
     Object.assign(S,{open:null,breaks:[],done:[],reqs:[],signs:[],onShift:[],sec:null,expand:null,drafts:{},pending:{},kDate:null,kShift:null,kTab:null,treb:{name:'',qty:1,unit:'kom',urgent:false}});
-    S.uid=session.user.id; S.role=role; S.name=name; S.admin=role==='admin'; S.sef=['sef','menadzer','admin'].includes(role);
+    S.uid=session.user.id; S.role=role; S.name=name; S.admin=role==='admin'; S.bar=role==='sanker'; S.sef=['sef','menadzer','admin'].includes(role);
     $('me-name').textContent=name; $('me-role').textContent=ROLE[role]||role; $('me-av').textContent=initials(name);
     showV('app-view');
     try{ await loadBase(); await loadReqs(); }catch(e){ toast('Greška: '+errText(e)+' — da li su pokrenuti SQL 21–23?','bad'); return; }

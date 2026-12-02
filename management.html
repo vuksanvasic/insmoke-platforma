@@ -2783,7 +2783,7 @@ a.linkbtn{color:var(--ink)}
 
   // ===== Supabase: prijava, učitavanje, uživo osvežavanje =====
   const showV = id => ['login-view','noaccess-view','config-view','app-view'].forEach(v=>$(v).hidden = v!==id);
-  const ROLE_LABEL = {admin:'administrator', menadzer:'menadžer', sef:'šef smene', kuvar:'kuhinja', ceka:'čeka odobrenje', odbijen:'odbijen'};
+  const ROLE_LABEL = {admin:'administrator', menadzer:'menadžer', sef:'šef smene', kuvar:'kuhinja', sanker:'šank', ceka:'čeka odobrenje', odbijen:'odbijen'};
   const MC_ROLES = ['admin','menadzer','sef'];
   const appCfg = window.APP_CONFIG || {};
   if(!window.supabase || !appCfg.SUPABASE_URL){ showV('config-view'); return; }

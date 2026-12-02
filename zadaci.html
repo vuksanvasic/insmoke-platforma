@@ -262,7 +262,7 @@ a.linkbtn{color:var(--ink)}
   const STAGE = {todo:'Za uraditi', doing:'U toku', followup:'Čeka', done:'Urađeno', verified:'Provereno'};
   const COLS = [['todo','Za uraditi'],['doing','U toku'],['followup','Čeka (follow-up)'],['overdue','Isteklo'],['done','Urađeno'],['verified','Provereno']];
   const AREA = {ekonomija:'Ekonomija', proizvod:'Proizvod', obuka:'Obuka', marketing:'Marketing', ostalo:'Ostalo'};
-  const ROLE_LABEL = {admin:'administrator', menadzer:'menadžer', sef:'šef smene', kuvar:'kuhinja', ceka:'čeka odobrenje', odbijen:'odbijen'};
+  const ROLE_LABEL = {admin:'administrator', menadzer:'menadžer', sef:'šef smene', kuvar:'kuhinja', sanker:'šank', ceka:'čeka odobrenje', odbijen:'odbijen'};
   const S = {uid:null, admin:false, role:'', name:'', people:[], tasks:[], events:[], open:null, edit:null, waitOpen:null, waitDraft:null, mode:'week', from:null, team:false, hist:false, histMode:'week'};
   const EFFORT = {1:'lako', 2:'srednje', 3:'teško'};
   const effortOf = t => Number(t.effort)||1;
@@ -318,7 +318,7 @@ a.linkbtn{color:var(--ink)}
     $('w-sum').innerHTML = ts.length ? `<span><b>${ts.length}</b> ${plZ(ts.length)}</span><span><b>${c.done}</b> urađeno</span>${c.wait?`<span><b>${c.wait}</b> čeka</span>`:''}${c.late?`<span class="bad"><b>${c.late}</b> kasni</span>`:''}` : `<span>Nema zadataka ${S.mode==='week'?'za ovu nedelju':S.mode==='month'?'za ovaj mesec':''}.</span>`;
   }
   function renderPeople(){
-    const active=S.people.filter(p=>['kuvar','sef','menadzer','admin'].includes(p.role));
+    const active=S.people.filter(p=>['kuvar','sanker','sef','menadzer','admin'].includes(p.role));
     const rows=active.map(p=>{ const ts=weekTasks().filter(t=>t.assignee===p.id);
       const c={todo:0,doing:0,followup:0,overdue:0,done:0,verified:0}; ts.forEach(t=>c[colOf(t)]++); return {p,c,n:ts.length}; }).filter(x=>x.n>0)
       .sort((a,b)=>b.c.overdue-a.c.overdue||b.n-a.n);
@@ -358,7 +358,7 @@ a.linkbtn{color:var(--ink)}
   const addDaysISO = n => { const d=new Date(); d.setDate(d.getDate()+n); return d.toISOString(); };
   function render(){
     const sel=$('f-who'), cur=sel.value;
-    const opts=S.people.filter(p=>['kuvar','sef','menadzer','admin'].includes(p.role)).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
+    const opts=S.people.filter(p=>['kuvar','sanker','sef','menadzer','admin'].includes(p.role)).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
     sel.innerHTML='<option value="">Svi</option><option value="me">Moji zadaci</option>'+opts.map(p=>`<option value="${p.id}">${esc(p.full_name||p.email)}</option>`).join('');
     sel.value=[...sel.options].some(o=>o.value===cur)?cur:'';
     renderWeek(); renderPeople(); renderBoard();
@@ -428,7 +428,7 @@ a.linkbtn{color:var(--ink)}
   const WAIT_KINDS=[['info','Informaciju ili podatak','npr. izvoz prodaje iz bMaster-a'],['odobrenje','Odobrenje','npr. da vlasnik potvrdi novu cenu'],['roba','Robu ili nabavku','npr. vagu, ambalažu, meso od dobavljača'],
     ['druga_osoba','Da neko završi svoj deo','npr. da šank preda popis'],['majstor','Majstora ili popravku','npr. servis smokera'],['drugo','Nešto drugo','']];
   function waitFormHtml(t){
-    const ppl=S.people.filter(p=>['kuvar','sef','menadzer','admin'].includes(p.role)&&p.id!==t.assignee).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
+    const ppl=S.people.filter(p=>['kuvar','sanker','sef','menadzer','admin'].includes(p.role)&&p.id!==t.assignee).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
     const W=S.waitDraft&&S.waitDraft.id===t.id?S.waitDraft:{id:t.id};
     return `<form class="panel" id="wait-form" novalidate ${S.waitOpen===t.id?'':'hidden'} style="gap:12px;padding:14px">
       <h3 style="font-size:18px">Ne mogu dalje dok ne dobijem…</h3>
@@ -549,9 +549,9 @@ a.linkbtn{color:var(--ink)}
   }
 
   // ---------- tim: dodavanje osobe (administrator) ----------
-  const ROLE_PICK = [['kuvar','Kuhinja / šank'],['sef','Šef smene'],['menadzer','Menadžer'],['admin','Administrator (vlasnik)']];
+  const ROLE_PICK = [['kuvar','Kuhinja'],['sanker','Šank'],['sef','Šef smene'],['menadzer','Menadžer'],['admin','Administrator (vlasnik)']];
   function teamHtml(){
-    const act=S.people.filter(p=>['kuvar','sef','menadzer','admin'].includes(p.role)).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
+    const act=S.people.filter(p=>['kuvar','sanker','sef','menadzer','admin'].includes(p.role)).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
     const wait=S.people.filter(p=>p.role==='ceka');
     return `<div class="sticky-x"><div><div class="tag">administracija</div><h2 id="dr-title">Tim</h2></div><button class="btn ghost small" type="button" id="tm-close">Zatvori</button></div>
       <form class="panel" id="tm-form" novalidate style="gap:12px;padding:16px">
@@ -585,7 +585,7 @@ a.linkbtn{color:var(--ink)}
 
   // ---------- nov zadatak / izmena (administrator) ----------
   function editForm(t){
-    const ppl=S.people.filter(p=>['kuvar','sef','menadzer','admin'].includes(p.role)).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
+    const ppl=S.people.filter(p=>['kuvar','sanker','sef','menadzer','admin'].includes(p.role)).sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','sr'));
     return `<div class="sticky-x"><div><div class="tag">${t.id?'izmena':'nov zadatak'}</div><h2 id="dr-title">${t.id?esc(t.title):'Nov zadatak'}</h2></div><button class="btn ghost small" type="button" id="ed-cancel">Zatvori</button></div>
       <form id="ed-form" novalidate style="display:flex;flex-direction:column;gap:14px">
         <label>Naziv<input id="ed-title" autocomplete="off" value="${esc(t.title||'')}" placeholder="npr. Prvi popis zaliha"></label>
@@ -674,7 +674,7 @@ a.linkbtn{color:var(--ink)}
     if(!session){ S.db=null; showV('login-view'); return; }
     const {data:prof}=await sb.from('profiles').select('full_name,role').eq('id',session.user.id).maybeSingle();
     const role=(prof&&prof.role)||'ceka', name=(prof&&prof.full_name)||session.user.email;
-    if(!['kuvar','sef','menadzer','admin'].includes(role)){
+    if(!['kuvar','sanker','sef','menadzer','admin'].includes(role)){
       $('na-title').textContent = role==='ceka' ? 'Nalog čeka odobrenje' : 'Nemaš pristup';
       $('na-text').textContent = role==='ceka' ? 'Administrator treba da odobri tvoj nalog u Kitchen Control-u (tab Tim).' : 'Ako ti treba pristup, javi se administratoru.';
       $('na-who').textContent=`${name} · ${ROLE_LABEL[role]||role}`; showV('noaccess-view'); return;
